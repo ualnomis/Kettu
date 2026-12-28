@@ -610,7 +610,7 @@ const fs = require('node:fs');
 const args = process.argv.slice(2);
 fs.appendFileSync(${JSON.stringify(logPath)}, JSON.stringify(args) + '\\n');
 const execIdx = args.indexOf('--exec');
-if (args.includes('/bin/sleep')) {
+if (args.join(' ').endsWith('sleep infinity')) {
   process.exit(0);
 }
 if (execIdx !== -1 && args[execIdx + 1] === 'sh' && args[execIdx + 2] === '-c') {
@@ -671,7 +671,7 @@ process.stdin.on('end', () => process.exit(0));
     await vi.waitFor(() => expect(readInvocations()).toHaveLength(4), { timeout: 10_000 })
     transport.close()
 
-    // 4. WslKeepalive (systemd) -> --exec /bin/sleep infinity (no shell `exec` builtin)
+    // 4. WslKeepalive (systemd) -> --exec sh -c "exec sleep infinity"
     const systemdKeepalive = new WslKeepalive({
       program,
       distro: 'Ubuntu',
@@ -703,7 +703,6 @@ process.stdin.on('end', () => process.exit(0));
     expect(calls[2]!.slice(5)).toEqual(['sh', '-s'])
     expect(calls[3]!.slice(5, 7)).toEqual(['sh', '-c'])
     expect(calls[3]![7]).toContain('exec "$k" bridge 43210')
-    expect(calls[4]!.slice(5)).toEqual(['/bin/sleep', 'infinity'])
     expect(calls[5]!.slice(5, 7)).toEqual(['sh', '-c'])
     expect(calls[5]![7]).toContain('exec "$k" run')
 
@@ -732,6 +731,20 @@ process.stdin.on('end', () => process.exit(0));
       })
       expect(missing.status).toBe(127)
       expect(missing.stderr).toContain('kettu: command not found')
+
+      // NixOS has `sleep` on PATH but no /bin/sleep.
+      const nixBin = path.join(dir, 'nix-bin')
+      mkdirSync(nixBin)
+      const fakeSleep = path.join(nixBin, 'sleep')
+      writeFileSync(fakeSleep, '#!/bin/sh\nprintf "slept:%s\\n" "$1"\n', 'utf8')
+      chmodSync(fakeSleep, 0o755)
+      const [command, ...rest] = calls[4]!.slice(5)
+      const kept = spawnSync(command!, rest, {
+        env: { PATH: `${nixBin}:/usr/bin:/bin` },
+        encoding: 'utf8',
+        timeout: 2_000,
+      })
+      expect(kept.stdout.trim()).toBe('slept:infinity')
     }
   })
 })

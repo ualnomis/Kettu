@@ -32,7 +32,7 @@ function tempDir(prefix: string): string {
 
 /**
  * Creates a fake `wsl.exe` Node script supporting:
- * - `--exec /bin/sleep infinity`: stays alive until killed (keepalive handle)
+ * - `--exec sh -c "exec sleep infinity"`: stays alive until killed (keepalive handle)
  * - `--exec sh -s` setup probe: prints kettu-wsl systemd + kettu-ssh system/version/host JSON
  * - `--exec sh -c "... bridge <port>"`: bridges stdio to 127.0.0.1:<port>
  */
@@ -51,7 +51,7 @@ if (!args.includes('--exec') || args.includes('--')) {
   process.exit(2);
 }
 const info = ${JSON.stringify(hostInfo)};
-if (args.includes('/bin/sleep')) {
+if (args.join(' ').endsWith('sleep infinity')) {
   setInterval(() => {}, 1000);
   process.stdin.resume();
   return;
@@ -591,7 +591,7 @@ if (last.includes('exec "$k" run')) {
   return;
 }
 
-if (args.includes('/bin/sleep')) {
+if (args.join(' ').endsWith('sleep infinity')) {
   setInterval(() => {}, 1000);
   process.stdin.resume();
   return;
