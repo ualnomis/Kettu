@@ -607,7 +607,8 @@ interface WslKeepaliveHandle {
 
 /**
  * Maintains one lightweight hidden `wsl.exe` handle for an active local WSL 2 distribution:
- * - With systemd: `--exec /bin/sleep infinity` (prevents WSLService idle shutdown when terminals close).
+ * - With systemd: `--exec sh -c "exec sleep infinity"` (prevents WSLService idle shutdown when terminals
+ *   close). `sh` finds `sleep` on PATH, since NixOS has no /bin/sleep.
  * - Without systemd (`managedRun`): `--exec sh -c "... exec \"$k\" run"` (supervises the daemon and keeps WSL alive).
  *
  * Stopping only kills this instance's own child process tree -- never `wsl --shutdown` / `--terminate`.
@@ -657,7 +658,7 @@ export class WslKeepalive {
     const { program, distro } = this.options
     const args = this.managedRun
       ? wslExecArgs(program, distro, ['sh', '-c', wslKettuCommand('run')])
-      : wslExecArgs(program, distro, ['/bin/sleep', 'infinity'])
+      : wslExecArgs(program, distro, ['sh', '-c', 'exec sleep infinity'])
 
     const child = spawn(program.command, args, {
       env: { ...(program.env ?? process.env), WSL_UTF8: '1' },
